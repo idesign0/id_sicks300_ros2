@@ -2,6 +2,10 @@
 Changelog for package sicks300_ros2
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+1.4.1 (09-12-2026)
+------------------
+* Added std_msgs dependency to CMakeLists.txt and package.xml.
+
 1.4.0 (07-09-2026)
 ------------------
 * Add a unit test suite for the parser, scanner and scan filter.

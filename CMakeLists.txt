@@ -45,10 +45,10 @@ if(MSVC)
   )
 endif()
 
-################################################
-## Find  dependencies                         ##
-################################################
-## Find ament macros and libraries
+# ###############################################
+# # Find  dependencies                         ##
+# ###############################################
+# # Find ament macros and libraries
 find_package(ament_cmake REQUIRED)
 find_package(diagnostic_msgs REQUIRED)
 find_package(diagnostic_updater REQUIRED)
@@ -57,10 +57,11 @@ find_package(rclcpp_components REQUIRED)
 find_package(rclcpp_lifecycle REQUIRED)
 find_package(rcutils REQUIRED)
 find_package(sensor_msgs REQUIRED)
+find_package(std_msgs REQUIRED)
 
-###########
-## Build ##
-###########
+# ##########
+# # Build ##
+# ##########
 set(library_name ${PROJECT_NAME}_core)
 set(executable_name ${PROJECT_NAME})
 
@@ -93,6 +94,7 @@ target_link_libraries(${library_name}
   rclcpp::rclcpp
   rclcpp_lifecycle::rclcpp_lifecycle
   ${sensor_msgs_TARGETS}
+  ${std_msgs_TARGETS}
   scanner_serial
   PRIVATE
   rclcpp_components::component
@@ -124,9 +126,9 @@ target_link_libraries(scan_filter
   ${sensor_msgs_TARGETS}
 )
 
-#############
-## Install ##
-#############
+# ############
+# # Install ##
+# ############
 install(TARGETS ${library_name} scanner_serial
   EXPORT ${PROJECT_NAME}
   ARCHIVE DESTINATION lib
@@ -171,6 +173,7 @@ ament_export_dependencies(
   rclcpp_components
   rclcpp_lifecycle
   sensor_msgs
+  std_msgs
 )
 ament_export_targets(${PROJECT_NAME})
 ament_package()
