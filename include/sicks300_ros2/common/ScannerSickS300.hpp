@@ -104,7 +104,6 @@ private:
 
   // Variables
   unsigned char m_ReadBuf[READ_BUF_SIZE + 10];
-  unsigned int m_uiSumReadBytes;
   std::vector<int> m_viScanRaw;
   unsigned char m_iScanId;
   int m_actualBufferSize;
