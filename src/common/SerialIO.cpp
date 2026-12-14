@@ -21,7 +21,14 @@
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <sys/ioctl.h>
+#ifdef __linux__
 #include <linux/serial.h>
+#endif
+#ifdef __APPLE__
+// IOSSIOSPEED: macOS has no TIOCSSERIAL custom divisor; this ioctl sets an
+// arbitrary line speed on the port itself (must be issued after tcsetattr).
+#include <IOKit/serial/ioss.h>
+#endif
 
 #include "rcutils/logging_macros.h"
 #include "sicks300_ros2/common/SerialIO.hpp"
@@ -39,13 +46,43 @@ bool getBaudrateCode(int iBaudrate, int * iBaudrateCode)
     0, 50, 75, 110, 134, 150, 200, 300, 600,
     1200, 1800, 2400, 4800,
     9600, 19200, 38400, 57600, 115200, 230400,
-    460800, 500000, 576000, 921600, 1000000
+    // Not every platform names the rates above 230400 (macOS does not); keep the
+    // two tables in step by guarding each entry with its own code.
+#ifdef B460800
+    460800,
+#endif
+#ifdef B500000
+    500000,
+#endif
+#ifdef B576000
+    576000,
+#endif
+#ifdef B921600
+    921600,
+#endif
+#ifdef B1000000
+    1000000,
+#endif
   };
   const int baudCodes[] = {
     B0, B50, B75, B110, B134, B150, B200, B300, B600,
     B1200, B1800, B2400, B4800,
     B9600, B19200, B38400, B57600, B115200, B230400,
-    B460800, B500000, B576000, B921600, B1000000
+#ifdef B460800
+    B460800,
+#endif
+#ifdef B500000
+    B500000,
+#endif
+#ifdef B576000
+    B576000,
+#endif
+#ifdef B921600
+    B921600,
+#endif
+#ifdef B1000000
+    B1000000,
+#endif
   };
   const int iBaudsLen = sizeof(baudTable) / sizeof(int);
 
@@ -128,7 +165,9 @@ int SerialIO::openIO()
   m_tio.c_cc[VEOF] = 4;         // End-of-file
   m_tio.c_cc[VTIME] = 0;        // Time to wait for data (tenths of seconds)
   m_tio.c_cc[VMIN] = 1;         // Minimum number of characters to read
-  m_tio.c_cc[VSWTC] = 0;
+#ifdef VSWTC
+  m_tio.c_cc[VSWTC] = 0;         // Linux-only index
+#endif
   m_tio.c_cc[VSTART] = 17;
   m_tio.c_cc[VSTOP] = 19;
   m_tio.c_cc[VSUSP] = 26;
@@ -144,6 +183,7 @@ int SerialIO::openIO()
   int iNewBaudrate = static_cast<int>(m_BaudRate * m_Multiplier + 0.5);
   RCUTILS_LOG_INFO_NAMED(kLoggerName, "Setting Baudrate to %d", iNewBaudrate);
 
+  speed_t customSpeed = 0;  // non-zero: applied with IOSSIOSPEED after tcsetattr
   int iBaudrateCode = 0;
   bool bBaudrateValid = getBaudrateCode(iNewBaudrate, &iBaudrateCode);
 
@@ -153,11 +193,15 @@ int SerialIO::openIO()
   if (!bBaudrateValid) {
     RCUTILS_LOG_WARN_NAMED(
       kLoggerName, "Baudrate code not available - setting baudrate directly");
+#ifdef __linux__
     struct serial_struct ss;
     ioctl(m_Device, TIOCGSERIAL, &ss);
     ss.flags |= ASYNC_SPD_CUST;
     ss.custom_divisor = ss.baud_base / iNewBaudrate;
     ioctl(m_Device, TIOCSSERIAL, &ss);
+#elif defined(__APPLE__)
+    customSpeed = static_cast<speed_t>(iNewBaudrate);
+#endif
   }
 
 
@@ -237,6 +281,15 @@ int SerialIO::openIO()
 
     return -1;
   }
+
+#ifdef __APPLE__
+  // tcsetattr would undo it, so the arbitrary rate goes on afterwards.
+  if (customSpeed != 0 && ioctl(m_Device, IOSSIOSPEED, &customSpeed) == -1) {
+    RCUTILS_LOG_ERROR_NAMED(
+      kLoggerName, "IOSSIOSPEED %d on %s failed: %s (Error code %d)",
+      static_cast<int>(customSpeed), m_DeviceName.c_str(), strerror(errno), errno);
+  }
+#endif
 
   // set buffer sizes
   // SetupComm(m_Device, m_ReadBufSize, m_WriteBufSize);
